@@ -161,10 +161,19 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
       {/* Dropzone Area */}
       <div
         className={`dropzone ${isDragOver ? 'is-dragover' : ''}`}
+        role="button"
+        tabIndex={0}
+        aria-label="Subir archivo PDF, fotografías de páginas o sesión JSON de Bilex"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
       >
         <input
           type="file"
@@ -345,6 +354,7 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
                     onClick={() => moveImage(idx, 'left')}
                     disabled={idx === 0}
                     title="Mover foto a la izquierda"
+                    aria-label={`Mover página ${idx + 1} a la izquierda`}
                   >
                     <ArrowLeft size={12} />
                   </button>
@@ -354,6 +364,7 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
                     style={{ width: 24, height: 24, padding: 0, color: 'var(--danger)' }}
                     onClick={() => removeImage(idx)}
                     title="Eliminar esta foto"
+                    aria-label={`Eliminar página ${idx + 1}`}
                   >
                     <Trash2 size={12} />
                   </button>
@@ -364,6 +375,7 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
                     onClick={() => moveImage(idx, 'right')}
                     disabled={idx === stagedImages.length - 1}
                     title="Mover foto a la derecha"
+                    aria-label={`Mover página ${idx + 1} a la derecha`}
                   >
                     <ArrowRight size={12} />
                   </button>

@@ -1299,3 +1299,148 @@
     border-top: 1px solid var(--border-subtle);
   }
 }
+
+/* ==========================================================================
+   Codex Creative Craft: Bookmark Ribbon, Focus Mode, Book-Spine Gutter & ErrorBoundary
+   ========================================================================== */
+
+.reader-progress-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--border-subtle);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-progress-ribbon-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  transition: width var(--transition-normal);
+}
+
+.reader-stanza-counter {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--accent-primary);
+  background: var(--accent-gradient-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 2px 7px;
+}
+
+.focus-mode-btn.is-active {
+  background: var(--accent-gradient-subtle);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+/* Reading Ruler / Focus Mode: softly dims surrounding stanzas so eye stays locked */
+.reader-workspace.is-focus-mode .pair-row {
+  opacity: 0.34;
+  transition: opacity var(--transition-normal), background-color var(--transition-fast);
+}
+
+.reader-workspace.is-focus-mode .pair-row.is-active-pair,
+.reader-workspace.is-focus-mode .pair-row:hover,
+.reader-workspace.is-focus-mode .pair-row:focus-within {
+  opacity: 1;
+}
+
+/* Subtle Desktop Book-Spine Hairline between Acto I & Acto II */
+@media (min-width: 901px) {
+  .pair-row::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 50%;
+    width: 1px;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      var(--border-subtle) 18%,
+      var(--border-subtle) 82%,
+      transparent
+    );
+    pointer-events: none;
+    opacity: 0.7;
+  }
+
+  .pair-row.is-active-pair::after {
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      var(--accent-primary) 20%,
+      var(--accent-primary) 80%,
+      transparent
+    );
+    opacity: 0.55;
+  }
+}
+
+/* Editorial Drop-Cap Accent on Opening Stanza of Each Folio (Serif mode) */
+.font-family-serif .pair-row.is-folio-opening .paragraph-text::first-letter {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
+/* Branded ErrorBoundary Recovery View */
+.error-boundary-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+}
+
+.error-boundary-card {
+  max-width: 460px;
+  width: 100%;
+  padding: 32px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.error-boundary-emblem {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--accent-gradient-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.error-boundary-title {
+  font-family: var(--font-heading);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.error-boundary-desc {
+  font-family: var(--font-reading);
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}

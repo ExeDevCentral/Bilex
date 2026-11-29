@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Copy, 
   Check, 
@@ -13,9 +13,20 @@ import {
   Sparkles, 
   RefreshCw,
   Globe2,
-  Type
+  Type,
+  Eye,
+  Clock
 } from 'lucide-react';
 import type { ParagraphPair, DocumentMetadata } from '../types';
+import { estimateReadingTimeMinutes } from '../services/paragraphParser';
+import {
+  toRomanNumeral,
+  escapeRegExp,
+  countSearchMatches,
+  formatFileSize,
+  getNextParagraphIndex,
+  calculateReadingProgress,
+} from '../utils/readerUtils';
 
 interface DualReaderProps {
   pairs: ParagraphPair[];
@@ -26,23 +37,6 @@ interface DualReaderProps {
   onRetranslateParagraph?: (id: string) => void;
 }
 
-const toRomanNumeral = (num: number): string => {
-  const romanMap: [number, string][] = [
-    [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
-    [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
-    [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
-  ];
-  let res = '';
-  let n = num;
-  for (const [val, sym] of romanMap) {
-    while (n >= val) {
-      res += sym;
-      n -= val;
-    }
-  }
-  return res || 'I';
-};
-
 export const DualReader: React.FC<DualReaderProps> = ({
   pairs,
   metadata,
@@ -51,25 +45,73 @@ export const DualReader: React.FC<DualReaderProps> = ({
   onUpdateParagraph,
   onRetranslateParagraph,
 }) => {
-  const [activePairId, setActivePairId] = useState<string | null>(null);
+  const [activePairId, setActivePairId] = useState<string | null>(pairs[0]?.id ?? null);
   const [editingPairId, setEditingPairId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [fontSize, setFontSize] = useState<number>(17); // base font size in px
   const [fontFamily, setFontFamily] = useState<'serif' | 'sans'>('serif');
+  const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [mobileView, setMobileView] = useState<'original' | 'translated' | 'interleaved'>('interleaved');
 
   const pairRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Handle clicking a paragraph: set active and scroll into view smoothly
-  const handleSelectPair = (id: string) => {
+  const handleSelectPair = useCallback((id: string) => {
     setActivePairId(id);
     const elem = pairRefs.current[id];
     if (elem) {
-      elem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      elem.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
     }
-  };
+  }, []);
+
+  // Keyboard stanza navigation (J/K or ArrowDown/ArrowUp) & Focus Mode (F)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (editingPairId) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        setIsFocusMode((prev) => !prev);
+        return;
+      }
+
+      if (event.key === 'j' || event.key === 'ArrowDown') {
+        const currentIndex = pairs.findIndex((p) => p.id === activePairId);
+        const nextIndex = getNextParagraphIndex(currentIndex, pairs.length, 'next');
+        if (nextIndex >= 0 && pairs[nextIndex]) {
+          event.preventDefault();
+          handleSelectPair(pairs[nextIndex].id);
+        }
+      } else if (event.key === 'k' || event.key === 'ArrowUp') {
+        const currentIndex = pairs.findIndex((p) => p.id === activePairId);
+        const prevIndex = getNextParagraphIndex(currentIndex, pairs.length, 'prev');
+        if (prevIndex >= 0 && pairs[prevIndex]) {
+          event.preventDefault();
+          handleSelectPair(pairs[prevIndex].id);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activePairId, editingPairId, handleSelectPair, pairs]);
 
   // Copy text to clipboard
   const handleCopyText = async (text: string, identifier: string) => {
@@ -103,15 +145,18 @@ export const DualReader: React.FC<DualReaderProps> = ({
     setEditContent('');
   };
 
-  // Helper to render text with search matches highlighted
+  // Helper to render text with search matches highlighted safely
   const renderHighlightedText = (text: string) => {
-    if (!searchQuery.trim() || !text) return text;
+    const trimmed = searchQuery.trim();
+    if (!trimmed || !text) return text;
 
-    const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const escaped = escapeRegExp(trimmed);
+    const regex = new RegExp(`(${escaped})`, 'gi');
+    const lowerQuery = trimmed.toLowerCase();
     const parts = text.split(regex);
 
     return parts.map((part, i) =>
-      regex.test(part) ? (
+      part.toLowerCase() === lowerQuery ? (
         <mark key={i} className="search-highlight">{part}</mark>
       ) : (
         part
@@ -119,26 +164,31 @@ export const DualReader: React.FC<DualReaderProps> = ({
     );
   };
 
-  // Format file size
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  };
-
-  // Count search occurrences
-  const totalMatches = searchQuery.trim()
-    ? pairs.reduce((acc, p) => {
-        const origMatches = (p.original.match(new RegExp(searchQuery, 'gi')) || []).length;
-        const transMatches = ((p.translated || '').match(new RegExp(searchQuery, 'gi')) || []).length;
-        return acc + origMatches + transMatches;
-      }, 0)
-    : 0;
+  // Count search occurrences safely
+  const totalMatches = countSearchMatches(pairs, searchQuery);
+  const activeIndex = pairs.findIndex((p) => p.id === activePairId);
+  const readingProgress = calculateReadingProgress(activeIndex, pairs.length);
+  const readingMinutes = estimateReadingTimeMinutes(metadata.totalWords);
 
   return (
-    <div className={`reader-workspace animate-fade-in font-family-${fontFamily}`}>
+    <div className={`reader-workspace animate-fade-in font-family-${fontFamily} ${isFocusMode ? 'is-focus-mode' : ''}`}>
       {/* Sticky Reader Toolbar */}
       <div className="reader-toolbar">
+        {/* Bookmark Ribbon Progress Bar */}
+        <div
+          className="reader-progress-ribbon"
+          role="progressbar"
+          aria-label="Progreso de lectura del códice"
+          aria-valuenow={readingProgress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="reader-progress-ribbon-fill"
+            style={{ width: `${readingProgress}%` }}
+          />
+        </div>
+
         <div className="doc-info-meta">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <FileText size={16} color="var(--border-gold)" />
@@ -152,6 +202,19 @@ export const DualReader: React.FC<DualReaderProps> = ({
               {metadata.totalPages} {metadata.totalPages === 1 ? 'folio' : 'folios'} • {pairs.length} estrofas
             </span>
           </div>
+
+          {readingMinutes > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }} title="Tiempo estimado de lectura">
+              <Clock size={14} />
+              <span>~{readingMinutes} min</span>
+            </div>
+          )}
+
+          {activeIndex >= 0 && (
+            <span className="reader-stanza-counter" aria-live="polite" title="Estrofa activa (usa J / K o flechas para navegar)">
+              § {activeIndex + 1}/{pairs.length}
+            </span>
+          )}
 
           {metadata.detectedLang && (
             <span className="badge badge-primary" title={`Detectado por franc: ${metadata.detectedLang.name}`}>
@@ -178,11 +241,27 @@ export const DualReader: React.FC<DualReaderProps> = ({
               aria-label="Buscar en el texto"
             />
             {searchQuery && (
-              <span style={{ fontSize: '0.75rem', color: 'var(--border-gold)', fontWeight: 700 }}>
+              <span
+                aria-live="polite"
+                style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 700 }}
+              >
                 {totalMatches}
               </span>
             )}
           </div>
+
+          {/* Reading Ruler / Focus Mode Toggle */}
+          <button
+            type="button"
+            className={`btn btn-secondary focus-mode-btn ${isFocusMode ? 'is-active' : ''}`}
+            style={{ padding: '6px 10px', fontSize: '0.78rem' }}
+            onClick={() => setIsFocusMode((prev) => !prev)}
+            aria-pressed={isFocusMode}
+            title="Modo Enfoque: atenúa las demás estrofas para fijar la vista (atajo: F)"
+          >
+            <Eye size={14} />
+            <span className="btn-label-responsive">Enfoque</span>
+          </button>
 
           {/* Typography Serif / Sans switch */}
           <button
@@ -190,7 +269,7 @@ export const DualReader: React.FC<DualReaderProps> = ({
             className="btn btn-secondary btn-icon"
             style={{ width: 32, height: 32 }}
             onClick={() => setFontFamily((prev) => prev === 'serif' ? 'sans' : 'serif')}
-            title={fontFamily === 'serif' ? 'Cambiar a tipografía moderna (Sans)' : 'Cambiar a tipografía clásica (Garamond Serif)'}
+            title={fontFamily === 'serif' ? 'Cambiar a tipografía moderna (Sans)' : 'Cambiar a tipografía clásica (Literata Serif)'}
             aria-label="Cambiar estilo tipográfico"
           >
             <Type size={15} />
@@ -301,7 +380,8 @@ export const DualReader: React.FC<DualReaderProps> = ({
 
               <div
                 ref={(el) => { pairRefs.current[pair.id] = el; }}
-                className={`pair-row ${isActive ? 'is-active-pair' : ''} pair-row--${mobileView}`}
+                className={`pair-row ${isActive ? 'is-active-pair' : ''} ${isFirstOfPage ? 'is-folio-opening' : ''} pair-row--${mobileView}`}
+                aria-current={isActive ? 'true' : undefined}
                 onClick={() => handleSelectPair(pair.id)}
               >
                 {/* LEFT: Original Paragraph Card */}
