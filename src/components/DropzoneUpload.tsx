@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { OCR_LANGUAGES } from '../constants/languages';
 import { compileImagesToPDF, downloadBlob } from '../services/imageToPdfService';
+import { BorderBeam, DecodeText, Magnetic, SpotlightCard } from './fx';
 
 interface DropzoneUploadProps {
   onFileSelect: (file: File, options: { forceOcr: boolean; ocrLanguage: string; compiledPdfBlob?: Blob }) => void;
@@ -160,7 +161,12 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
     <div className="upload-container animate-fade-in">
       {/* Dropzone Area */}
       <div
-        className={`dropzone ${isDragOver ? 'is-dragover' : ''}`}
+        className="fx-hairline fx-inner-highlight"
+        style={{ position: 'relative', borderRadius: 'var(--radius-md)' }}
+      >
+        <BorderBeam color="var(--accent-primary)" />
+        <div
+          className={`dropzone ${isDragOver ? 'is-dragover' : ''}`}
         role="button"
         tabIndex={0}
         aria-label="Subir archivo PDF, fotografías de páginas o sesión JSON de Bilex"
@@ -212,15 +218,16 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
             </span>
             <span className="dropzone-pill">
               <Sparkles size={12} style={{ display: 'inline', marginRight: 4 }} />
-              OCR en el Navegador
+              <DecodeText text="OCR en el Navegador" />
             </span>
           </div>
         </div>
       </div>
+      </div>
 
       {/* Multi-Image Staging Gallery if photos were uploaded */}
       {stagedImages.length > 0 && (
-        <div
+        <SpotlightCard
           className="glass-panel animate-fade-in"
           style={{
             marginTop: 24,
@@ -416,11 +423,11 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
               <span>{isCompilingPdf ? 'Compilando...' : `Compilar PDF y Traducir (${stagedImages.length} págs)`}</span>
             </button>
           </div>
-        </div>
+        </SpotlightCard>
       )}
 
       {/* Extraction Options Bar */}
-      <div className="upload-options-card">
+      <SpotlightCard className="upload-options-card">
         <div className="option-item">
           <Sliders size={16} color="var(--accent-primary)" />
           <label className="form-label" style={{ marginBottom: 0 }}>
@@ -451,7 +458,7 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
             <span>Forzar OCR en todas las páginas</span>
           </label>
         </div>
-      </div>
+      </SpotlightCard>
 
       {/* Quick Test and JSON session action */}
       <div className="sample-section">
@@ -459,15 +466,17 @@ export const DropzoneUpload: React.FC<DropzoneUploadProps> = ({
           ¿No tenés un archivo a mano? Probá con un documento de ejemplo o abrí un proyecto guardado:
         </p>
         <div className="sample-buttons-row">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={onLoadSample}
-            disabled={isProcessing}
-          >
-            <Sparkles size={15} color="#a855f7" />
-            <span>Cargar documento de prueba</span>
-          </button>
+          <Magnetic>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onLoadSample}
+              disabled={isProcessing}
+            >
+              <Sparkles size={15} color="#a855f7" />
+              <span>Cargar documento de prueba</span>
+            </button>
+          </Magnetic>
 
           <button
             type="button"

@@ -1,6 +1,27 @@
 @import './styles/variables.css';
 @import './styles/main.css';
 @import './styles/components.css';
+@import './styles/fx-surfaces.css';
+
+:root {
+  --fx-accent: #c86a59;
+  --fx-accent-soft: rgba(200, 106, 89, 0.14);
+  --fx-hairline-top: rgba(255, 255, 255, 0.14);
+  --fx-hairline-bottom: rgba(255, 255, 255, 0.02);
+  --fx-inner-hl: rgba(255, 255, 255, 0.06);
+  --fx-spotlight-inner: rgba(200, 106, 89, 0.11);
+  --fx-spotlight-border: rgba(200, 106, 89, 0.48);
+}
+
+[data-theme="light"] {
+  --fx-accent: #8b3a2b;
+  --fx-accent-soft: rgba(139, 58, 43, 0.12);
+  --fx-hairline-top: rgba(36, 33, 30, 0.12);
+  --fx-hairline-bottom: rgba(36, 33, 30, 0.02);
+  --fx-inner-hl: rgba(255, 255, 255, 0.7);
+  --fx-spotlight-inner: rgba(139, 58, 43, 0.09);
+  --fx-spotlight-border: rgba(139, 58, 43, 0.42);
+}
 
 .skip-to-content {
   position: absolute;

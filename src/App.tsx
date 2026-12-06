@@ -2,6 +2,7 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Header } from './components/Header';
 import { DropzoneUpload } from './components/DropzoneUpload';
 import { ProcessingProgress } from './components/ProcessingProgress';
+import { NoiseOverlay } from './components/fx';
 import type { 
   ParagraphPair, 
   DocumentMetadata, 
@@ -320,6 +321,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-container">
+      <NoiseOverlay />
       <a href="#main-content" className="skip-to-content">
         Saltar al contenido principal
       </a>
